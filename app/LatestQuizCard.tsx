@@ -3,6 +3,8 @@ import { useNavigation } from "@react-navigation/native";
 import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as SecureStore from "expo-secure-store";
+import { apiFiles } from "./apiList/apiFiles";
+
 import React, { useEffect, useState } from "react";
 import {
   Platform,
@@ -13,7 +15,8 @@ import {
   useColorScheme,
 } from "react-native";
 
-const API_URL = "https://api.eenadu.net/EenaduQuizApi/api/getlastest_record";
+const API_URL = apiFiles.GET_LATEST_QUIZ;
+
 
 export default function LatestQuizRecords() {
   const [records, setRecords] = useState([]);

@@ -15,10 +15,14 @@ import {
 
 import { Feather } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { apiFiles } from "./apiList/apiFiles";
 import { getDeviceId } from "./deviceUtils";
 
 // ===================== API CONSTANTS =====================
-const API_URL = "https://api.eenadu.net/EenaduQuizApi/api/imagedetails";
+//const API_URL = "https://api.eenadu.net/EenaduQuizApi/api/imagedetails";
+
+const API_URL = apiFiles.GET_IMAGE_DETAILS;
+
 
 const EENADU_IMAGE_SOURCE = require("../assets/images/eenadu.png");
 const QUIZ_IMAGE_SOURCE = require("../assets/images/equiz.png");
@@ -26,10 +30,10 @@ const QUIZ_IMAGE_SOURCE = require("../assets/images/equiz.png");
 // ========================================================
 
 export default function MyQuizs() {
-  const [records, setRecords] = useState<any[]>([]);
+  const [records, setRecords] = useState([]);
   const [loading, setLoading] = useState(true);
   const [modalVisible, setModalVisible] = useState(false);
-  const [selectedRecord, setSelectedRecord] = useState<any>(null);
+  const [selectedRecord, setSelectedRecord] = useState(null);
   const [isFabOpen, setIsFabOpen] = useState(false);
 
   const colorScheme = useColorScheme();

@@ -4,7 +4,8 @@ import * as Application from "expo-application";
 import * as Device from "expo-device";
 import * as ImagePicker from "expo-image-picker";
 import * as SecureStore from "expo-secure-store";
-import React, { useState } from "react";
+import { useState } from "react";
+import { apiFiles } from "./apiList/apiFiles";
 
 import {
   ActivityIndicator,
@@ -24,7 +25,11 @@ import {
 } from "react-native";
 import LatestQuizCard from "./LatestQuizCard";
 
-const API_URL = "https://api.eenadu.net/EenaduQuizApi/api/imagecrack";
+//const API_URL = "https://api.eenadu.net/EenaduQuizApi/api/imagecrack";
+
+const API_URL = apiFiles.UPLOAD_IMAGE_CRACK;
+
+
 const EENADU_IMAGE_SOURCE = require("../assets/images/eenadu.png");
 
 const lightColors = {
@@ -68,6 +73,10 @@ export default function LandingScreen() {
 
   // FORM ERRORS
   const [formErrors, setFormErrors] = useState({});
+
+  // NEW STATES FOR CONTINUE → CONFIRMATION FLOW
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  const [accepted, setAccepted] = useState(false);
 
   const [responseModal, setResponseModal] = useState(false);
   const [responseMsg, setResponseMsg] = useState(null);
@@ -115,34 +124,27 @@ export default function LandingScreen() {
     ).padStart(2, "0")}`;
   };
 
-  /* ================= VALIDATION (AS YOU REQUESTED) ================= */
+  /* ================= VALIDATION ================= */
   const validateForm = () => {
     const errors = {};
 
-    if (!name.trim())
-      errors.name = "Name is required";
-    else if (name.trim().length < 3)
-      errors.name = "Name must be at least 3 letters";
+    if (!name.trim()) errors.name = "Name is required";
+    else if (name.trim().length < 3) errors.name = "Name must be at least 3 letters";
 
-    if (!mobile.trim())
-      errors.mobile = "Mobile number is required";
-    else if (mobile.length !== 10)
-      errors.mobile = "Enter 10-digit number";
+    if (!mobile.trim()) errors.mobile = "Mobile number is required";
+    else if (mobile.length !== 10) errors.mobile = "Enter 10-digit number";
 
-    if (!email.trim())
-      errors.email = "Email is required";
-    else if (!/\S+@\S+\.\S+/.test(email))
-      errors.email = "Invalid email";
+    if (!email.trim()) errors.email = "Email is required";
+    else if (!/\S+@\S+\.\S+/.test(email)) errors.email = "Invalid email";
 
     setFormErrors(errors);
     return Object.keys(errors).length === 0;
   };
-  /* ================================================================ */
+  /* ============================================= */
 
   const openCamera = async () => {
     const { status } = await ImagePicker.requestCameraPermissionsAsync();
-    if (status !== "granted")
-      return Alert.alert("Camera permission required");
+    if (status !== "granted") return Alert.alert("Camera permission required");
 
     const result = await ImagePicker.launchCameraAsync({
       allowsEditing: true,
@@ -154,72 +156,71 @@ export default function LandingScreen() {
       setImageUri(result.assets[0].uri);
       setImageBase64(`data:image/jpg;base64,${result.assets[0].base64}`);
       setUploaderVisible(true);
+      // Reset confirmation flow when opening new image
+      setShowConfirmation(false);
+      setAccepted(false);
     }
   };
 
   const uploadImage = async () => {
-  if (!imageBase64) return;
+    if (!imageBase64) return;
 
-  if (!validateForm()) return;
+    setSubmitting(true);
 
-  setSubmitting(true);
-
-  const payload = {
-    params: {
-      device_id: deviceId || (await getDeviceId()),
-      unique_id: uniqueId || (await generateUniqueId()),
-      capturedate: captureDate || formatCaptureDate(),
-      image: imageBase64,
-      name: name.trim(),
-      mobile: mobile,
-      Email: email.trim(),
-    },
-  };
-
-  // 🔴 LOG WHAT YOU ARE SENDING
-  console.log("📤 Sending payload to backend:");
-  console.log(JSON.stringify(payload, null, 2));
-
-  try {
-    const res = await fetch(API_URL, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json",
+    const payload = {
+      params: {
+        device_id: deviceId || (await getDeviceId()),
+        unique_id: uniqueId || (await generateUniqueId()),
+        capturedate: captureDate || formatCaptureDate(),
+        image: imageBase64,
+        name: name.trim(),
+        mobile: mobile,
+        Email: email.trim(),
       },
-      body: JSON.stringify(payload),
-    });
+    };
 
-    const rawResponse = await res.text();
+    console.log("📤 Sending payload to backend:");
+    console.log(JSON.stringify(payload, null, 2));
 
-    // 🔴 LOG RAW RESPONSE
-    console.log("📥 Raw API response:", rawResponse);
+    try {
+      const res = await fetch(API_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
 
-    const parsed = JSON.parse(rawResponse);
+      const rawResponse = await res.text();
+      console.log("📥 Raw API response:", rawResponse);
 
-    if (parsed.status == 1 || parsed.status === "success") {
-      setResponseMsg(parsed.message || "Submitted successfully");
-      setResponseErr(null);
-      setRefreshTrigger((p) => p + 1);
-    } else {
-      setResponseErr(parsed.message || "Submission failed");
+      const parsed = JSON.parse(rawResponse);
+
+      if (parsed.status == 1 || parsed.status === "success") {
+        setResponseMsg(parsed.message || "Submitted successfully");
+        setResponseErr(null);
+        setRefreshTrigger((p) => p + 1);
+      } else {
+        setResponseErr(parsed.message || "Submission failed");
+      }
+    } catch (e) {
+      console.log("❌ Upload error:", e);
+      setResponseErr("Network error");
+    } finally {
+      setSubmitting(false);
+      setUploaderVisible(false);
+      setResponseModal(true);
+      setImageUri(null);
+      setImageBase64(null);
+      setName("");
+      setMobile("");
+      setEmail("");
+      setFormErrors({});
+      setShowConfirmation(false);
+      setAccepted(false);
     }
-  } catch (e) {
-    console.log("❌ Upload error:", e);
-    setResponseErr("Network error");
-  } finally {
-    setSubmitting(false);
-    setUploaderVisible(false);
-    setResponseModal(true);
-    setImageUri(null);
-    setImageBase64(null);
-    setName("");
-    setMobile("");
-    setEmail("");
-    setFormErrors({});
-  }
-};
-
+  };
 
   return (
     <View style={[styles.container, { backgroundColor: COLORS.background }]}>
@@ -268,7 +269,6 @@ export default function LandingScreen() {
             </Text>
           </TouchableOpacity>
         </View>
-
       </ScrollView>
 
       {/* UPLOAD MODAL */}
@@ -338,7 +338,6 @@ export default function LandingScreen() {
                 ]}
                 placeholder="Email"
                 placeholderTextColor={COLORS.placeholder}
-
                 keyboardType="email-address"
                 autoCapitalize="none"
                 value={email}
@@ -351,24 +350,76 @@ export default function LandingScreen() {
                 <Text style={styles.errorText}>{formErrors.email}</Text>
               )}
 
+              {/* Confirmation Section (shown after Continue) */}
+              {showConfirmation && (
+                <View style={styles.confirmationSection}>
+                  <Text style={[styles.confirmationText, { color: COLORS.text }]}>
+                    By uploading this image, you confirm that:
+                    {"\n"}• The photo is taken by you today
+                    {"\n"}• You agree to the quiz rules and terms
+                    {"\n"}• Your details are correct
+                  </Text>
+
+                  <TouchableOpacity
+                    style={styles.checkboxRow}
+                    onPress={() => setAccepted(!accepted)}
+                  >
+                    <View
+                      style={[
+                        styles.checkbox,
+                        accepted && styles.checkboxChecked,
+                      ]}
+                    >
+                      {accepted && <Feather name="check" size={16} color="#fff" />}
+                    </View>
+                    <Text style={[styles.checkboxLabel, { color: COLORS.text }]}>
+                      I accept the terms and conditions
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              )}
+
+              {/* Buttons Row */}
               <View style={styles.modalButtons}>
                 <TouchableOpacity
                   style={styles.cancelBtn}
-                  onPress={() => setUploaderVisible(false)}
+                  onPress={() => {
+                    setUploaderVisible(false);
+                    setShowConfirmation(false);
+                    setAccepted(false);
+                  }}
                 >
                   <Text style={styles.modalBtnText}>Cancel</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity
-                  style={styles.submitBtn}
-                  onPress={uploadImage}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color="#fff" />
-                  ) : (
-                    <Text style={styles.modalBtnText}>Upload</Text>
-                  )}
-                </TouchableOpacity>
+                {!showConfirmation ? (
+                  <TouchableOpacity
+                    style={styles.submitBtn}
+                    onPress={() => {
+                      if (validateForm()) {
+                        setShowConfirmation(true);
+                      }
+                    }}
+                    disabled={submitting}
+                  >
+                    <Text style={styles.modalBtnText}>Continue</Text>
+                  </TouchableOpacity>
+                ) : (
+                  <TouchableOpacity
+                    style={[
+                      styles.submitBtn,
+                      { backgroundColor: accepted ? "#28a745" : "#666" },
+                    ]}
+                    onPress={uploadImage}
+                    disabled={!accepted || submitting}
+                  >
+                    {submitting ? (
+                      <ActivityIndicator color="#fff" />
+                    ) : (
+                      <Text style={styles.modalBtnText}>Upload</Text>
+                    )}
+                  </TouchableOpacity>
+                )}
               </View>
             </View>
           </ScrollView>
@@ -444,7 +495,6 @@ const styles = StyleSheet.create({
     marginBottom: 5,
     elevation: 1,
     marginTop: 3,
-
   },
   errorText: {
     color: "red",
@@ -452,10 +502,44 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
     marginBottom: 6,
   },
+  confirmationSection: {
+    width: "100%",
+    marginTop: 20,
+    paddingHorizontal: 10,
+  },
+  confirmationText: {
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "left",
+    marginBottom: 15,
+  },
+  checkboxRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 10,
+  },
+  checkbox: {
+    width: 22,
+    height: 22,
+    borderRadius: 6,
+    borderWidth: 2,
+    borderColor: "#007AFF",
+    marginRight: 10,
+    justifyContent: "center",
+    alignItems: "center",
+    backgroundColor: "transparent",
+  },
+  checkboxChecked: {
+    backgroundColor: "#007AFF",
+  },
+  checkboxLabel: {
+    fontSize: 15,
+    flex: 1,
+  },
   modalButtons: {
     flexDirection: "row",
     width: "100%",
-    marginTop: 10,
+    marginTop: 15,
   },
   cancelBtn: {
     backgroundColor: "#777",
@@ -485,6 +569,7 @@ const styles = StyleSheet.create({
     fontSize: 20,
     fontWeight: "bold",
     textAlign: "center",
+    marginBottom: 10,
   },
   responseText: {
     fontSize: 16,
@@ -495,6 +580,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#007AFF",
     paddingVertical: 14,
     borderRadius: 10,
+    marginTop: 10,
   },
   closeBtnText: {
     color: "#fff",
